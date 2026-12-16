@@ -11,11 +11,11 @@ This repository defines messages; it currently defines no ROS services or action
 
 Install ROS 2 Jazzy using the [official Ubuntu installation instructions](https://docs.ros.org/en/jazzy/Installation/Ubuntu-Install-Debs.html).
 Start a new terminal with no other ROS distribution or custom DDS overlay sourced.
-Then install the development tools and native middleware:
+Then install the compiler, development tools and native middleware:
 
 ```bash
 sudo apt update
-sudo apt install python3-colcon-common-extensions python3-rosdep \
+sudo apt install build-essential git python3-colcon-common-extensions python3-rosdep \
   ros-jazzy-rmw-cyclonedds-cpp ros-jazzy-rosidl-generator-dds-idl
 source /opt/ros/jazzy/setup.bash
 
