@@ -2,10 +2,14 @@ Unitree robot ROS2 support
 
 [TOC]
 
-For Ubuntu 24.04 and ROS 2 Jazzy, follow the
-[native Jazzy installation and validation guide](docs/jazzy.md).
-Jazzy uses the distribution's packaged Cyclone DDS and matching RMW; the
-legacy source-DDS instructions below are not required for Jazzy.
+**Ubuntu 24.04 and ROS 2 Jazzy:** follow the
+[native Jazzy installation and validation guide](docs/jazzy.md) instead of the
+installation steps below. Jazzy uses the distribution's packaged Cyclone DDS and
+matching RMW, so nothing has to be built from source except this repository.
+
+This branch is proposed upstream in
+[unitreerobotics/unitree_ros2#29](https://github.com/unitreerobotics/unitree_ros2/pull/29).
+Until it is merged, clone it with the command shown in the guide and below.
 
 
 # Introduction
@@ -20,6 +24,7 @@ Tested systems and ROS2 distro
 |--|--|
 |Ubuntu 20.04|foxy|
 |Ubuntu 22.04|humble (recommend)|
+|Ubuntu 24.04|jazzy ([guide](docs/jazzy.md))|
 
 If you want to directly use the `Docker development environment`, you can refer to the `Dockerfile` related content in the `.devcontainer` folder.
 You can also use the `Dev Container feature of VSCode` or other IDEs to create a development environment, or use `Github's codespace` to quickly create a development environment.
@@ -31,10 +36,10 @@ Taking ROS2 foxy as an example, if you need another version of ROS2, replace "fo
 
 The installation of ROS2 foxy can refer to: https://docs.ros.org/en/foxy/Installation/Ubuntu-Install-Debians.html
 
-ctrl+alt+T open the terminal, clone the repository: https://github.com/unitreerobotics/unitree_ros2
+ctrl+alt+T open the terminal, clone the repository:
 
 ```bash
-git clone https://github.com/unitreerobotics/unitree_ros2
+git clone -b pr/native-jazzy https://github.com/yusufdxb/unitree_ros2.git
 ```
 where:
 - **cyclonedds_ws**: The workspace of Unitree ros2 package. The msg for Unitree robot are supplied in the subfolder cyclonedds_ws/unitree/unitree_go and cyclonedds_ ws/unitree/unitree_api.

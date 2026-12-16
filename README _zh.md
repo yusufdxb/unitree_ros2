@@ -1,6 +1,8 @@
 [TOC]
 
-Ubuntu 24.04 / ROS 2 Jazzy: [原生安装与验证指南](docs/jazzy.md)。Jazzy 使用发行版自带的 Cyclone DDS 和 RMW，无需按照下文重新编译 DDS。
+**Ubuntu 24.04 / ROS 2 Jazzy：** 请按照[原生安装与验证指南](docs/jazzy.md)操作，不要使用下文的安装步骤。Jazzy 使用发行版自带的 Cyclone DDS 和 RMW，无需重新编译 DDS。
+
+本分支已提交至上游 [unitreerobotics/unitree_ros2#29](https://github.com/unitreerobotics/unitree_ros2/pull/29)。合并之前，请使用指南和下文中的命令克隆本分支。
 
 # Unitree 机器人ros2支持
 Unitree SDK2基于cyclonedds实现了一个易用的机器人数据通信机制，应用开发者可以利用这一接口实现机器人的数据通讯和指令控制(**支持Go2、B2和H1**)。 https://github.com/unitreerobotics/unitree_sdk2
@@ -13,6 +15,7 @@ ROS2也使用DDS作为通讯工具，因此Go2、B2和H1机器人的底层可以
 |--|--|
 |Ubuntu 20.04|foxy|
 |Ubuntu 22.04|humble (推荐)|
+|Ubuntu 24.04|jazzy ([指南](docs/jazzy.md))|
 
 如果你想直接使用 `Docker` 开发环境，你可以参考 `.devcontainer` 文件夹中的 `Dockerfile` 相关内容。
 你也可以使用 VSCode 或其他 IDE 的 Dev Container 功能来创建一个开发环境，或者使用 `Github` 的 `codespace` 快速创建一个开发环境。
@@ -24,9 +27,9 @@ ROS2也使用DDS作为通讯工具，因此Go2、B2和H1机器人的底层可以
 
 ROS2 foxy的安装可参考: https://docs.ros.org/en/foxy/Installation/Ubuntu-Install-Debians.html
 
-ctrl+alt+T打开终端，克隆仓库：https://github.com/unitreerobotics/unitree_ros2
+ctrl+alt+T打开终端，克隆仓库：
 ```bash
-git clone https://github.com/unitreerobotics/unitree_ros2
+git clone -b pr/native-jazzy https://github.com/yusufdxb/unitree_ros2.git
 ```
 其中
 - **cyclonedds_ws** 文件夹为编译和安装 Unitree 机器人ROS2 msg的工作空间，在子文件夹cyclonedds_ws/unitree/unitree_go和cyclonedds_ws/unitree/unitree_api中定义了机器人状态获取和控制相关的ros2 msg。

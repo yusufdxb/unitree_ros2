@@ -19,9 +19,13 @@ sudo apt install python3-colcon-common-extensions python3-rosdep \
   ros-jazzy-rmw-cyclonedds-cpp ros-jazzy-rosidl-generator-dds-idl
 source /opt/ros/jazzy/setup.bash
 
-git clone https://github.com/unitreerobotics/unitree_ros2.git
+git clone -b pr/native-jazzy https://github.com/yusufdxb/unitree_ros2.git
 cd unitree_ros2
 ```
+
+The Jazzy support is on this branch and is proposed upstream in
+[unitreerobotics/unitree_ros2#29](https://github.com/unitreerobotics/unitree_ros2/pull/29).
+The upstream repository does not contain it until that pull request is merged.
 
 Initialize rosdep once per machine with `sudo rosdep init` if it has not already
 been initialized, then resolve all declared dependencies and build:
@@ -266,8 +270,12 @@ that nothing else is commanding it; confirm that separately.
 
 ## GO2 firmware observation
 
-On 2026-11-10 the telemetry-only procedure above was run once against a GO2,
-from an x86_64 Ubuntu 24.04 host with Jazzy's packaged Cyclone DDS 0.10.5. The
+Both sessions below used the same GO2 EDU. Its firmware version was not recorded;
+the firmware reports Cyclone DDS 0.10.2.
+
+### 2026-11-10: read-only telemetry from an x86_64 host
+
+The telemetry-only procedure above was run once against the robot, from an x86_64 Ubuntu 24.04 host with Jazzy's packaged Cyclone DDS 0.10.5. The
 preflight ran at the commit that introduced it; the example binaries were built
 from a tree whose `read_*.cpp` sources are identical to it. The host reached the
 robot network through a routed path rather than a direct Ethernet link; that
@@ -303,9 +311,58 @@ it (see the limitation above). The rates above are therefore those of a moving
 robot, and the session does not show what the firmware publishes at rest.
 
 This session establishes native Jazzy reception of GO2 firmware telemetry on one
-robot and firmware release. It does not validate motion commands, API calls,
-request/response behavior with firmware, low-level control, other topics, or any
-other robot model.
+robot. It does not validate motion commands, API calls or request/response
+behavior with firmware.
+
+### 2026-11-16: native ARM64 on the robot's Jetson Orin NX
+
+Jazzy ran in an Ubuntu 24.04 ARM64 root filesystem (chroot, host network) on the
+Orin NX mounted on the robot, which itself runs Ubuntu 22.04. The Orin was wired
+to the robot network. The code was commit `48f5b96`, built natively; the offline
+suite passed there (261 tests, 0 failures). UTC dates of some logs are 2026-11-17.
+
+Telemetry over 300 s, with the robot lying down and every message checked:
+
+| Topic | Messages | Rate | Longest gap | Failed checks |
+| --- | --- | --- | --- | --- |
+| `/lowstate` | 149,957 | 499.85 Hz | 6.6 ms | 0 |
+| `/sportmodestate` | 89,992 | 299.97 Hz | 16.2 ms | 0 |
+| `/lf/lowstate` | 6,000 | 20.0 Hz | 51.6 ms | 0 |
+| `/lf/sportmodestate` | 6,000 | 20.0 Hz | 63.7 ms | 0 |
+
+The lower `/lowstate` rate on 2026-11-10 was measured over the routed path.
+
+API calls: only two read-only calls were used, robot_state `ServiceList` (1003) and
+sport `AutoRecoveryGet` (2055). They worked, except that a new process could lose
+its **first** request. The firmware reads requests best-effort, so a request
+published before the firmware has discovered the new writer is dropped. The
+generic request client now waits 250 ms after matching before its first request.
+Lost first requests, one new process per trial:
+
+| Client | DDS tracing | First request lost |
+| --- | --- | --- |
+| `48f5b96`, no wait | off | 5 of 29, 17 of 100 and 8 of 60 (three runs) |
+| `48f5b96`, no wait | on | 17 of 21 and 52 of 60 (two runs) |
+| Instrumented copy, 0 ms wait | off / on | 6 of 29 / 15 of 21 |
+| Instrumented copy, 100 ms wait | off / on | 0 of 22 / 1 of 28 |
+| Instrumented copy, 250 ms wait | off / on | 0 of 27 / 0 of 23 |
+| Instrumented copy, 500 ms wait | off / on | 0 of 22 / 0 of 28 |
+| Instrumented copy, 1000 ms wait | off / on | 0 of 21 / 0 of 29 |
+| `48f5b96` plus the 250 ms wait | off | 0 of 60 |
+
+Losses were more frequent with tracing on, so only the untraced results describe
+normal use. The last row and the 8 of 60 come from the same
+randomized run. The 250 ms wait in this branch has the same code as the version
+in that run. In the runs that made a second call in the same process, the second
+call was never lost.
+
+Motion: in one supervised session, a test program using `SportClient` from
+`48f5b96` made the robot stand, balance, walk forward, stop, turn, stop and lie
+down. It ran three times: the first run was ended after standing by the test
+program's own check, and the other two completed, walking about 0.26 m and 1.0 m.
+The program waited one second after matching before its first command. This shows
+that these commands reach the robot and are executed. It is not a validation of
+motion control: there were few repetitions, one robot, and no low-level control.
 
 ## Robot coverage
 
@@ -317,7 +374,7 @@ other family never matches.
 
 | Robot | LowState family | Builds on Jazzy | Software DDS tests | Firmware telemetry | Commands and API calls |
 | --- | --- | --- | --- | --- | --- |
-| GO2 | `unitree_go` | Yes | Yes, per family | Read-only, one session (above) | Not verified |
+| GO2 (tested on a GO2 EDU) | `unitree_go` | Yes | Yes, per family | Two sessions ([above](#go2-firmware-observation)) | Two read-only API calls; one supervised motion session |
 | GO2-W, B2, B2-W, H1 | `unitree_go` | Yes | Yes, per family | None | Not verified |
 | G1, H1-2, H2 | `unitree_hg` | Yes | Yes, per family | None | Not verified |
 
@@ -326,7 +383,8 @@ and examples, established by CI and the plain DDS peer; no robot-specific code i
 needed. They do not show that a given robot's firmware publishes these topics,
 rates or QoS. Request/response APIs differ per robot even where a service name is
 shared; the existing clients target GO2, B2, G1 and H2 and are unchanged in
-protocol. No command or API path has been exercised against any robot's firmware.
+protocol. Only the GO2 EDU calls and commands listed above have been exercised
+against firmware.
 
 ## Validation matrix and limits
 
@@ -338,10 +396,10 @@ protocol. No command or API path has been exercised against any robot's firmware
 | Native DDS and API envelopes | Plain DDS peer generated from official IDL | Software peer interoperability, not a robot |
 | External ROS bags | Explicitly supplied offline Unitree recordings | Dataset-specific field checks and recorded schema incompatibilities |
 | Jazzy x86_64 | Native Ubuntu 24.04 CI job | Hosted runners only; no robot deployment is tested |
-| Jazzy ARM64 | Native `ubuntu-24.04-arm` CI job | No emulation; no ARM robot deployment is tested |
+| Jazzy ARM64 | Native `ubuntu-24.04-arm` CI job | No emulation; also run once on an Orin NX at `48f5b96` |
 | Humble x86_64 | Native Ubuntu 22.04 regression job | Uses Humble's own middleware and dependencies |
-| GO2 firmware telemetry | One read-only session, not automated ([above](#go2-firmware-observation)) | Reception of three telemetry topics on one robot; no commands |
-| Robot control, API calls and other models | Separate hardware validation required | Not established by CI, bag replay or the GO2 session |
+| GO2 firmware telemetry and read-only API calls | Two sessions on one GO2 EDU, not automated ([above](#go2-firmware-observation)) | Firmware version not recorded |
+| Robot control, other API calls and other models | Separate hardware validation required | One supervised motion session is not a qualification |
 
 The [native ROS 2 workflow](../.github/workflows/native-ros2.yml) resolves
 per-distribution dependencies with rosdep, builds interfaces and examples, gates
@@ -417,9 +475,25 @@ ten) and 38 of 40 sent 200 ms apart arrived (40 with a depth of ten). The latest
 command arrived in every run. Low-level command topics such as `/lowcmd` keep
 their existing publishers and are not affected by these settings.
 
-Matching is observed locally only: on a high-latency link the server may not yet
-have matched the client's endpoints, so the first exchange right after discovery
-can still be lost and that call times out.
+Matching is observed locally only: the server may not yet have matched the
+client's endpoints, and GO2 firmware drops a request that arrives before it has.
+The generic client (`common/base_client.hpp`, and the query calls of the GO2, B2
+and robot-state clients) therefore waits 250 ms after matching before its first
+request. Later calls do not wait. This has limits:
+
+- The wait counts against the call's timeout and starts again on every call until
+  one has completed it. With a timeout of 250 ms or less a new client never
+  publishes and always returns `UT_ROBOT_TASK_NOT_PUBLISHED`. Keep the timeout
+  well above 250 ms, at least for the first call.
+- On a slower link 250 ms may not be enough, and that call then times out.
+- `SportClient` motion methods (`StandUp`, `Move` and so on) publish directly and
+  do not wait. Create the client early and allow time for discovery before the
+  first command. `go2_sport_client` waits 500 ms; the hardware session waited one
+  second after matching.
+- The separate B2 client (`common/b2_base_client.hpp`) waits for matching only.
+  It has not been tested against firmware.
+- A call in progress does not stop when ROS shuts down. Once its request is
+  published, the process can take until the call's timeout to exit.
 
 Single-flight calls have no priority or cancellation mechanism. A stop or damp
 request can wait behind an unanswered query on the same client. Do not use this
