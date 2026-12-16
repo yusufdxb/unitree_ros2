@@ -66,6 +66,13 @@ if(BUILD_TESTING)
   ament_add_pytest_test(api_deadline test_api_deadline.py TIMEOUT 45
     ENV "UNITREE_API_DEADLINE=$<TARGET_FILE:api_deadline_test>"
     "UNITREE_B2_API_DEADLINE=$<TARGET_FILE:b2_deadline_test>")
+  add_executable(api_first_request_test api_first_request_test.cpp)
+  target_compile_features(api_first_request_test PRIVATE cxx_std_17)
+  target_include_directories(api_first_request_test PRIVATE
+    "../../example/src/include" "../../example/src/include/common")
+  ament_target_dependencies(api_first_request_test rclcpp unitree_api)
+  ament_add_pytest_test(api_first_request test_api_first_request.py TIMEOUT 60
+    ENV "UNITREE_API_FIRST_REQUEST_TEST=$<TARGET_FILE:api_first_request_test>")
   foreach(model go2 b2)
     add_executable(legacy_${model}_sport_test legacy_sport_client_test.cpp)
     target_compile_features(legacy_${model}_sport_test PRIVATE cxx_std_17)

@@ -66,6 +66,14 @@
 // idempotent and are never retried by this client; see RequestQoS() for what
 // the writer retains. A request can still arrive after its call has returned.
 //
+// Local matching does not mean the server has discovered this client's
+// writer. The first call of a client, and a call that finds the server unmatched
+// when it starts, therefore waits kDiscoverySettle after the match before
+// publishing, within its own deadline. A deadline shorter than that wait returns
+// UT_ROBOT_TASK_NOT_PUBLISHED without publishing. The wait starts again on the
+// next call, so keep the timeout well above kDiscoverySettle until one call has
+// been published.
+//
 // UT_ROBOT_TASK_NOT_PUBLISHED means the request was never handed to DDS.
 // UT_ROBOT_TASK_TIMEOUT means it was handed to DDS and no matching response
 // arrived in time. That outcome is unknown: the server may have executed the
@@ -96,7 +104,14 @@ class RequestClient {
     std::atomic<int64_t> timeout_ns{
       std::chrono::nanoseconds(std::chrono::seconds(5)).count()};
     std::timed_mutex mutex;
+    std::atomic<bool> settled{false};
   };
+
+  // GO2 firmware (Cyclone DDS 0.10.2) uses best-effort request readers, so a
+  // request published before the firmware has discovered our writer is
+  // dropped. Measured on one GO2: without this wait 8 of 60 new processes lost
+  // their first request, with it 0 of 60. See docs/jazzy.md.
+  static constexpr std::chrono::milliseconds kDiscoverySettle{250};
 
   rclcpp::Node * node_;
   std::string topic_name_request_;
@@ -125,16 +140,38 @@ class RequestClient {
   // A request published before the server's reader is matched is lost, and a
   // response published before our reader is matched to the server's writer is
   // lost. Both are volatile topics, so wait for discovery within the deadline.
-  bool WaitForMatch(std::chrono::steady_clock::time_point deadline) const
+  // Sets rematched when the match was not yet present on entry.
+  bool WaitForMatch(std::chrono::steady_clock::time_point deadline, bool & rematched) const
   {
     while (req_puber_->get_subscription_count() == 0 ||
       resp_suber_->get_publisher_count() == 0)
     {
+      rematched = true;
       if (std::chrono::steady_clock::now() >= deadline) {
         return false;
       }
       std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
+    return true;
+  }
+
+  // Waits kDiscoverySettle once per client and after each rematch. Returns
+  // false if the deadline or context shutdown ends the wait first; the client
+  // stays unsettled so the next call waits again.
+  bool SettleAfterMatch(std::chrono::steady_clock::time_point deadline, bool rematched) const
+  {
+    if (control_->settled.load() && !rematched) {
+      return true;
+    }
+    const auto until = std::chrono::steady_clock::now() + kDiscoverySettle;
+    const auto context = node_->get_node_base_interface()->get_context();
+    while (std::chrono::steady_clock::now() < until) {
+      if (std::chrono::steady_clock::now() >= deadline || !context->is_valid()) {
+        return false;
+      }
+      std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    control_->settled.store(true);
     return true;
   }
 
@@ -214,7 +251,10 @@ private:
     }
 
     try {
-      if (!WaitForMatch(deadline) || std::chrono::steady_clock::now() >= deadline) {
+      bool rematched = false;
+      if (!WaitForMatch(deadline, rematched) || !SettleAfterMatch(deadline, rematched) ||
+        std::chrono::steady_clock::now() >= deadline)
+      {
         // Check immediately before publication. Scheduling and middleware
         // blocking cannot be bounded by this application-side check.
         std::lock_guard<std::mutex> lock(pending_->mutex);
