@@ -14,6 +14,9 @@ Tested systems and ROS2 distro
 |--|--|
 |Ubuntu 20.04|foxy|
 |Ubuntu 22.04|humble (recommend)|
+|Ubuntu 24.04|jazzy|
+
+**Ubuntu 24.04 / ROS 2 Jazzy:** follow the steps below with "foxy" replaced by "jazzy", and skip step 2 (compiling Cyclone DDS). Jazzy's packaged `ros-jazzy-rmw-cyclonedds-cpp` already uses Cyclone DDS 0.10.x, the same release series as the robot (0.10.2).
 
 If you want to directly use the `Docker development environment`, you can refer to the `Dockerfile` related content in the `.devcontainer` folder.
 You can also use the `Dev Container feature of VSCode` or other IDEs to create a development environment, or use `Github's codespace` to quickly create a development environment.
