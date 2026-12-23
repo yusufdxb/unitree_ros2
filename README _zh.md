@@ -10,6 +10,9 @@ ROS2也使用DDS作为通讯工具，因此Go2、B2和H1机器人的底层可以
 |--|--|
 |Ubuntu 20.04|foxy|
 |Ubuntu 22.04|humble (推荐)|
+|Ubuntu 24.04|jazzy|
+
+**Ubuntu 24.04 / ROS 2 Jazzy：** 按下文步骤操作，将 foxy 替换为 jazzy，并跳过第 2 步（编译 Cyclone DDS）。Jazzy 自带的 `ros-jazzy-rmw-cyclonedds-cpp` 已使用 Cyclone DDS 0.10.x，与机器人（0.10.2）属于同一版本系列。
 
 如果你想直接使用 `Docker` 开发环境，你可以参考 `.devcontainer` 文件夹中的 `Dockerfile` 相关内容。
 你也可以使用 VSCode 或其他 IDE 的 Dev Container 功能来创建一个开发环境，或者使用 `Github` 的 `codespace` 快速创建一个开发环境。
